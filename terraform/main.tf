@@ -32,7 +32,8 @@ resource "azurerm_network_interface" "cluster" {
   ip_configuration {
     name                          = "internal"
     subnet_id                     = azurerm_subnet.cluster.id
-    private_ip_address_allocation = "Dynamic"
+    private_ip_address_allocation = "Static"
+    private_ip_address            = "10.0.2.4"
   }
 }
 
@@ -64,6 +65,46 @@ resource "azurerm_linux_virtual_machine" "cluster" {
   }
 }
 
+resource "azurerm_network_interface" "cluster_worker" {
+  name                = "cluster-worker-nic"
+  location            = azurerm_resource_group.cluster.location
+  resource_group_name = azurerm_resource_group.cluster.name
+
+  ip_configuration {
+    name                          = "internal"
+    subnet_id                     = azurerm_subnet.cluster.id
+    private_ip_address_allocation = "Static"
+    private_ip_address            = "10.0.2.5"
+  }
+}
+
+resource "azurerm_linux_virtual_machine" "cluster_worker" {
+  name                = "cluster-worker"
+  resource_group_name = azurerm_resource_group.cluster.name
+  location            = azurerm_resource_group.cluster.location
+  size                = "Standard_B2ats_v2"
+  admin_username      = "alex"
+  network_interface_ids = [
+    azurerm_network_interface.cluster_worker.id,
+  ]
+
+  admin_ssh_key {
+    username   = "alex"
+    public_key = file("~/.ssh/azure_key.pub")
+  }
+
+  os_disk {
+    caching              = "ReadWrite"
+    storage_account_type = "Standard_LRS"
+  }
+
+  source_image_reference {
+    publisher = "Canonical"
+    offer     = "ubuntu-24_04-lts"
+    sku       = "server"
+    version   = "latest"
+  }
+}
 resource "azurerm_public_ip" "bastion" {
   name                = "bastion-pub-ip"
   location            = azurerm_resource_group.cluster.location
