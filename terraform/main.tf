@@ -1,0 +1,87 @@
+resource "azurerm_resource_group" "cluster" {
+  name     = "cluster-rg"
+  location = "Sweden Central"
+}
+
+resource "azurerm_virtual_network" "cluster" {
+  name                = "cluster-network"
+  address_space       = ["10.0.0.0/16"]
+  location            = azurerm_resource_group.cluster.location
+  resource_group_name = azurerm_resource_group.cluster.name
+}
+
+resource "azurerm_subnet" "cluster" {
+  name                 = "cluster-internal"
+  resource_group_name  = azurerm_resource_group.cluster.name
+  virtual_network_name = azurerm_virtual_network.cluster.name
+  address_prefixes     = ["10.0.2.0/24"]
+}
+
+resource "azurerm_subnet" "bastion" {
+  name                 = "AzureBastionSubnet"
+  resource_group_name  = azurerm_resource_group.cluster.name
+  virtual_network_name = azurerm_virtual_network.cluster.name
+  address_prefixes     = ["10.0.3.0/27"]
+}
+
+resource "azurerm_network_interface" "cluster" {
+  name                = "cluster-nic"
+  location            = azurerm_resource_group.cluster.location
+  resource_group_name = azurerm_resource_group.cluster.name
+
+  ip_configuration {
+    name                          = "internal"
+    subnet_id                     = azurerm_subnet.cluster.id
+    private_ip_address_allocation = "Dynamic"
+  }
+}
+
+resource "azurerm_linux_virtual_machine" "cluster" {
+  name                = "cluster-machine"
+  resource_group_name = azurerm_resource_group.cluster.name
+  location            = azurerm_resource_group.cluster.location
+  size                = "Standard_B1s"
+  admin_username      = "alex"
+  network_interface_ids = [
+    azurerm_network_interface.cluster.id,
+  ]
+
+  admin_ssh_key {
+    username   = "alex"
+    public_key = file("~/.ssh/azure_key.pub")
+  }
+
+  os_disk {
+    caching              = "ReadWrite"
+    storage_account_type = "Standard_LRS"
+  }
+
+  source_image_reference {
+    publisher = "Canonical"
+    offer     = "ubuntu-24_04-lts"
+    sku       = "server"
+    version   = "latest"
+  }
+}
+
+resource "azurerm_public_ip" "bastion" {
+  name                = "bastion-pub-ip"
+  location            = azurerm_resource_group.cluster.location
+  resource_group_name = azurerm_resource_group.cluster.name
+  allocation_method   = "Static"
+  sku                 = "Standard"
+}
+
+resource "azurerm_bastion_host" "bastion" {
+  name                = "cluster-bastion"
+  location            = azurerm_resource_group.cluster.location
+  resource_group_name = azurerm_resource_group.cluster.name
+  sku                 = "Standard"
+  tunneling_enabled   = true
+
+  ip_configuration {
+    name                 = "configuration"
+    subnet_id            = azurerm_subnet.bastion.id
+    public_ip_address_id = azurerm_public_ip.bastion.id
+  }
+}
