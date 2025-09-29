@@ -41,7 +41,7 @@ resource "azurerm_linux_virtual_machine" "cluster" {
   name                = "cluster-machine"
   resource_group_name = azurerm_resource_group.cluster.name
   location            = azurerm_resource_group.cluster.location
-  size                = "Standard_B1s"
+  size                = "Standard_B2als_v2"
   admin_username      = "alex"
   network_interface_ids = [
     azurerm_network_interface.cluster.id,
@@ -82,7 +82,7 @@ resource "azurerm_linux_virtual_machine" "cluster_worker" {
   name                = "cluster-worker"
   resource_group_name = azurerm_resource_group.cluster.name
   location            = azurerm_resource_group.cluster.location
-  size                = "Standard_B2ats_v2"
+  size                = "Standard_B2als_v2"
   admin_username      = "alex"
   network_interface_ids = [
     azurerm_network_interface.cluster_worker.id,
