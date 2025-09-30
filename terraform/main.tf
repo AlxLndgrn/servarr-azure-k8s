@@ -126,3 +126,42 @@ resource "azurerm_bastion_host" "bastion" {
     public_ip_address_id = azurerm_public_ip.bastion.id
   }
 }
+
+resource "azurerm_network_security_group" "cluster" {
+  name                = "cluster-secgroup"
+  location            = azurerm_resource_group.cluster.location
+  resource_group_name = azurerm_resource_group.cluster.name
+
+  security_rule {
+    name                       = "http"
+    priority                   = 200
+    direction                  = "Inbound"
+    access                     = "Allow"
+    protocol                   = "*"
+    source_port_range          = "*"
+    destination_port_range     = "30080"
+    source_address_prefix      = "*"
+    destination_address_prefix = "*"
+  }
+  security_rule {
+    name                       = "https"
+    priority                   = 100
+    direction                  = "Inbound"
+    access                     = "Allow"
+    protocol                   = "*"
+    source_port_range          = "*"
+    destination_port_range     = "30443"
+    source_address_prefix      = "*"
+    destination_address_prefix = "*"
+  }
+}
+
+resource "azurerm_subnet_network_security_group_association" "cluster" {
+  subnet_id                 = azurerm_subnet.cluster.id
+  network_security_group_id = azurerm_network_security_group.cluster.id
+}
+
+resource "azurerm_network_interface_security_group_association" "cluster" {
+  network_interface_id      = azurerm_network_interface.cluster_worker.id
+  network_security_group_id = azurerm_network_security_group.cluster.id
+}
